@@ -19,7 +19,7 @@ already and this project is not necessary for you.
 
 ## How to Install
 
-1. Download the latest `AF3DN.P` from the [Releases](/ff8-speedruns/analog-mod/releases/latest) page.
+1. Download the latest `AF3DN.P` from the [Releases](https://github.com/ff8-speedruns/analog-mod/releases/latest) page.
 1. Go to your FF8 Steam install folder (Steam library → right-click
    FINAL FANTASY VIII → Manage → Browse local files).
 1. Rename the existing `AF3DN.P` to `AF3DN_orig.dll`. **Keep it** - this
