@@ -9,7 +9,7 @@ Gives Final Fantasy VIII (2013 Steam release, currently only tested with `FF8_EN
 This is **not** a new discovery. [FFNx](https://github.com/julianxhokaxhiu/FFNx)
 already ships this exact feature for FF8 (PR #632, "Enable support for 360°
 analog movement"), always-on, as part of a much larger graphics/audio/QoL
-overhaul. This project extracts *just* that one patch into a small,
+overhaul. This project extracts _just_ that one patch into a small,
 standalone DLL, for people who want the analog movement fix without the
 rest of FFNx.
 
@@ -19,7 +19,7 @@ already and this project is not necessary for you.
 
 ## How to Install
 
-1. Download the latest `AF3DN.P` from the [Releases](releases) page.
+1. Download the latest `AF3DN.P` from the [Releases](/ff8-speedruns/analog-mod/releases/latest) page.
 1. Go to your FF8 Steam install folder (Steam library → right-click
    FINAL FANTASY VIII → Manage → Browse local files).
 1. Rename the existing `AF3DN.P` to `AF3DN_orig.dll`. **Keep it** - this
@@ -55,9 +55,9 @@ FF8's PC engine already has an internal code path that reads a raw
 analog stick value (left over from the original PSX release's analog-pad
 support). On the vanilla Steam build that path is effectively dead with a
 modern controller - movement always ends up snapped to 8 directions. This
-patch finds two existing internal functions (the field input handler and 
+patch finds two existing internal functions (the field input handler and
 the world map input handler) and redirects a handful of `CALL` instructions
-inside them - the ones that originally fetched an analog-axis value - to 
+inside them - the ones that originally fetched an analog-axis value - to
 a function that returns the real stick position instead. Everything
 else about how the game turns that value into movement is the game's own,
 untouched code.
