@@ -38,6 +38,7 @@ namespace
 	int g_right_stick_x = 0x80;
 	int g_right_stick_y = 0x80;
 
+#ifdef FF8_MOD_ANALOG_MOVEMENT
 	int ff8_get_analog_value(int8_t /*port*/, int type, int8_t /*offset*/)
 	{
 		switch (type)
@@ -68,6 +69,7 @@ namespace
 
 		return ff8_get_analog_value(port, type, offset);
 	}
+#endif
 
 	int ff8_init_gamepad()
 	{
@@ -263,45 +265,63 @@ namespace
 
 		return state;
 	}
+
+	// DirectInput bridge: full replacement, not a call-site redirect - the
+	// game's own broken/incompatible-with-XInput-only-pads implementations
+	// are entirely superseded after this. This is the one piece both DLL
+	// variants always install - see hooks.h.
+	void install_gamepad_bridge()
+	{
+		replace_function(g_externals.dinput_init_gamepad, (void *)ff8_init_gamepad);
+		replace_function(g_externals.dinput_update_gamepad_status, (void *)ff8_update_gamepad_status);
+	}
+
+#ifdef FF8_MOD_ANALOG_MOVEMENT
+	// The 7-call-site analog patch - only installed in the
+	// ff8_analog_movement variant. See hooks.h.
+	void install_analog_movement_hooks()
+	{
+		// Field: 3 call sites at fixed offsets into sub_4789a0, non-JP builds
+		// use +0x336/+0x347/+0x35B, JP builds use +0x320/+0x331/+0x345.
+		uint32_t field_test_off = g_externals.is_jp_version ? 0x320 : 0x336;
+		uint32_t field_lx_off = g_externals.is_jp_version ? 0x331 : 0x347;
+		uint32_t field_ly_off = g_externals.is_jp_version ? 0x345 : 0x35B;
+
+		replace_call(g_externals.sub_4789a0 + field_test_off, (void *)ff8_get_analog_value);
+		replace_call(g_externals.sub_4789a0 + field_lx_off, (void *)ff8_get_analog_value);
+		replace_call(g_externals.sub_4789a0 + field_ly_off, (void *)ff8_get_analog_value);
+
+		// World map: 4 call sites at fixed offsets into
+		// worldmap_input_update_sub_559240, US builds use +0xC2/+0xD2/+0xE2/+0xF2,
+		// other localizations use +0xBF/+0xCF/+0xDF/+0xEF.
+		uint32_t wm_lx_off = g_externals.is_us_version ? 0xC2 : 0xBF;
+		uint32_t wm_ly_off = g_externals.is_us_version ? 0xD2 : 0xCF;
+		uint32_t wm_rx_off = g_externals.is_us_version ? 0xE2 : 0xDF;
+		uint32_t wm_ry_off = g_externals.is_us_version ? 0xF2 : 0xEF;
+
+		replace_call(g_externals.worldmap_input_update_sub_559240 + wm_lx_off, (void *)ff8_get_analog_value_wm);
+		replace_call(g_externals.worldmap_input_update_sub_559240 + wm_ly_off, (void *)ff8_get_analog_value);
+		replace_call(g_externals.worldmap_input_update_sub_559240 + wm_rx_off, (void *)ff8_get_analog_value);
+		replace_call(g_externals.worldmap_input_update_sub_559240 + wm_ry_off, (void *)ff8_get_analog_value);
+	}
+#endif
 }
 
-bool install_analog_hooks()
+bool install_hooks()
 {
 	if (!ff8_resolve_externals(g_externals))
 	{
 		return false;
 	}
 
-	// DirectInput bridge: full replacement, not a call-site redirect - the
-	// game's own broken/incompatible-with-XInput-only-pads implementations
-	// are entirely superseded after this.
-	replace_function(g_externals.dinput_init_gamepad, (void *)ff8_init_gamepad);
-	replace_function(g_externals.dinput_update_gamepad_status, (void *)ff8_update_gamepad_status);
+	install_gamepad_bridge();
 
-	// Field: 3 call sites at fixed offsets into sub_4789a0, non-JP builds
-	// use +0x336/+0x347/+0x35B, JP builds use +0x320/+0x331/+0x345.
-	uint32_t field_test_off = g_externals.is_jp_version ? 0x320 : 0x336;
-	uint32_t field_lx_off = g_externals.is_jp_version ? 0x331 : 0x347;
-	uint32_t field_ly_off = g_externals.is_jp_version ? 0x345 : 0x35B;
-
-	replace_call(g_externals.sub_4789a0 + field_test_off, (void *)ff8_get_analog_value);
-	replace_call(g_externals.sub_4789a0 + field_lx_off, (void *)ff8_get_analog_value);
-	replace_call(g_externals.sub_4789a0 + field_ly_off, (void *)ff8_get_analog_value);
-
-	// World map: 4 call sites at fixed offsets into
-	// worldmap_input_update_sub_559240, US builds use +0xC2/+0xD2/+0xE2/+0xF2,
-	// other localizations use +0xBF/+0xCF/+0xDF/+0xEF.
-	uint32_t wm_lx_off = g_externals.is_us_version ? 0xC2 : 0xBF;
-	uint32_t wm_ly_off = g_externals.is_us_version ? 0xD2 : 0xCF;
-	uint32_t wm_rx_off = g_externals.is_us_version ? 0xE2 : 0xDF;
-	uint32_t wm_ry_off = g_externals.is_us_version ? 0xF2 : 0xEF;
-
-	replace_call(g_externals.worldmap_input_update_sub_559240 + wm_lx_off, (void *)ff8_get_analog_value_wm);
-	replace_call(g_externals.worldmap_input_update_sub_559240 + wm_ly_off, (void *)ff8_get_analog_value);
-	replace_call(g_externals.worldmap_input_update_sub_559240 + wm_rx_off, (void *)ff8_get_analog_value);
-	replace_call(g_externals.worldmap_input_update_sub_559240 + wm_ry_off, (void *)ff8_get_analog_value);
-
-	log_info("DirectInput bridge + analog movement hooks installed\n");
+#ifdef FF8_MOD_ANALOG_MOVEMENT
+	install_analog_movement_hooks();
+	log_info("DirectInput/XInput bridge + analog movement hooks installed\n");
+#else
+	log_info("DirectInput/XInput bridge installed (background input; no analog movement hooks in this variant)\n");
+#endif
 
 	return true;
 }
