@@ -1,6 +1,6 @@
-# FF8 Analog Movement Patch
+# FF8 Controller Patches
 
-**Note: To the best of my knowledge, this is currently not legal for speedrunning.**
+Note: To the best of my knowledge, these patches are currently **not legal** for speedrunning.
 
 Gives Final Fantasy VIII (2013 Steam release, currently only tested with `FF8_EN.exe`) 360-degree analog stick movement instead of the 8-way digital movement the vanilla PC port is stuck with.
 
@@ -19,7 +19,7 @@ If you also want FFNx's other improvements (widescreen, upscaled models, externa
 
 ## How to Install
 
-1. Download the latest `AF3DN_analog_movement.P` (full patch) **OR** `AF3DN_background_input.P` (just the background-input, no analog movement) from the [Releases](https://github.com/ff8-speedruns/analog-mod/releases/latest) page.
+1. Download the latest `AF3DN_analog_movement.P` (full patch) **OR** `AF3DN_background_input.P` (just the background-input, no analog movement) from the [Releases](https://github.com/ff8-speedruns/controller-patches/releases/latest) page.
 1. Go to your FF8 Steam install folder (Steam library → right-click FINAL FANTASY VIII → Manage → Browse local files).
 1. Rename the existing `AF3DN.P` to `AF3DN_orig.dll`. **Keep it in that folder**. The patch forwards everything it doesn't touch straight through to the original file.
 1. Rename whichever file you downloaded to `AF3DN.P` and copy it into that folder.
