@@ -97,64 +97,67 @@ bool ff8_resolve_externals(Ff8Externals &out)
 	out.is_us_version = (version == VERSION_FF8_12_US || version == VERSION_FF8_12_US_NV ||
 		version == VERSION_FF8_12_US_EIDOS || version == VERSION_FF8_12_US_EIDOS_NV);
 
-	out.start = start_address_for(version);
-	log_info("detected FF8 1.2 build, start=%#x (jp=%d us=%d)\n", out.start, out.is_jp_version, out.is_us_version);
+	uint32_t start = start_address_for(version);
+	log_info("detected FF8 1.2 build, start=%#x (jp=%d us=%d)\n", start, out.is_jp_version, out.is_us_version);
 
 	// This chain is a direct, trimmed port of ff8_find_externals() in
 	// FFNx's ff8_data.cpp - see externals.h for the verification note.
-	out.winmain = get_relative_call(out.start, 0xDB);
-	out.main_entry = get_relative_call(out.winmain, 0x4D);
+	uint32_t winmain = get_relative_call(start, 0xDB);
+	uint32_t main_entry = get_relative_call(winmain, 0x4D);
 	if (out.is_jp_version)
 	{
-		out.main_entry = get_relative_call(out.main_entry, 0x0);
+		main_entry = get_relative_call(main_entry, 0x0);
 	}
 
-	out.pubintro_init = get_absolute_value(out.main_entry, 0x158);
+	uint32_t pubintro_init = get_absolute_value(main_entry, 0x158);
 	if (out.is_jp_version)
 	{
-		out.pubintro_init = get_relative_call(out.pubintro_init, 0x0);
+		pubintro_init = get_relative_call(pubintro_init, 0x0);
 	}
 
-	out.pubintro_main_loop = get_absolute_value(out.main_entry, 0x180);
-	out.credits_main_loop = get_absolute_value(out.pubintro_main_loop, 0x6D);
-	out.go_to_main_menu_main_loop = get_absolute_value(out.credits_main_loop, 0xE2);
-	out.main_menu_main_loop = get_absolute_value(out.go_to_main_menu_main_loop, 0x2B);
-	out.sub_470630 = get_absolute_value(out.main_menu_main_loop, 0xE4);
-	out.main_loop = get_absolute_value(out.sub_470630, 0x24);
+	uint32_t pubintro_main_loop = get_absolute_value(main_entry, 0x180);
+	uint32_t credits_main_loop = get_absolute_value(pubintro_main_loop, 0x6D);
+	uint32_t go_to_main_menu_main_loop = get_absolute_value(credits_main_loop, 0xE2);
+	uint32_t main_menu_main_loop = get_absolute_value(go_to_main_menu_main_loop, 0x2B);
+	uint32_t sub_470630 = get_absolute_value(main_menu_main_loop, 0xE4);
+	uint32_t main_loop = get_absolute_value(sub_470630, 0x24);
 
+	uint32_t field_main_loop, worldmap_main_loop;
 	if (out.is_jp_version)
 	{
-		out.field_main_loop = get_absolute_value(out.main_loop, 0x144 + 3);
-		out.worldmap_main_loop = get_absolute_value(out.main_loop, 0x2D0 + 4);
+		field_main_loop = get_absolute_value(main_loop, 0x144 + 3);
+		worldmap_main_loop = get_absolute_value(main_loop, 0x2D0 + 4);
 	}
 	else
 	{
-		out.field_main_loop = get_absolute_value(out.main_loop, 0x144);
-		out.worldmap_main_loop = get_absolute_value(out.main_loop, 0x2D0);
+		field_main_loop = get_absolute_value(main_loop, 0x144);
+		worldmap_main_loop = get_absolute_value(main_loop, 0x2D0);
 	}
 
-	out.sub_471f70 = get_relative_call(out.field_main_loop, 0x148);
+	uint32_t sub_471f70 = get_relative_call(field_main_loop, 0x148);
 
+	uint32_t sub_4767b0;
 	if (out.is_jp_version)
 	{
-		out.sub_4767b0 = get_relative_call(out.sub_471f70, 0x4FE - 2);
-		out.sub_4789a0 = get_relative_call(out.sub_4767b0, 0x40F + 3);
+		sub_4767b0 = get_relative_call(sub_471f70, 0x4FE - 2);
+		out.sub_4789a0 = get_relative_call(sub_4767b0, 0x40F + 3);
 	}
 	else
 	{
-		out.sub_4767b0 = get_relative_call(out.sub_471f70, 0x4FE);
-		out.sub_4789a0 = get_relative_call(out.sub_4767b0, 0x40F);
+		sub_4767b0 = get_relative_call(sub_471f70, 0x4FE);
+		out.sub_4789a0 = get_relative_call(sub_4767b0, 0x40F);
 	}
 
+	uint32_t worldmap_with_fog_sub_53fac0;
 	if (out.is_us_version)
 	{
-		out.worldmap_with_fog_sub_53fac0 = get_relative_call(out.worldmap_main_loop, 0x134);
-		out.worldmap_input_update_sub_559240 = get_relative_call(out.worldmap_with_fog_sub_53fac0, 0x1E);
+		worldmap_with_fog_sub_53fac0 = get_relative_call(worldmap_main_loop, 0x134);
+		out.worldmap_input_update_sub_559240 = get_relative_call(worldmap_with_fog_sub_53fac0, 0x1E);
 	}
 	else
 	{
-		out.worldmap_with_fog_sub_53fac0 = get_relative_call(out.worldmap_main_loop, 0x137);
-		out.worldmap_input_update_sub_559240 = get_relative_call(out.worldmap_with_fog_sub_53fac0, 0x1C);
+		worldmap_with_fog_sub_53fac0 = get_relative_call(worldmap_main_loop, 0x137);
+		out.worldmap_input_update_sub_559240 = get_relative_call(worldmap_with_fog_sub_53fac0, 0x1C);
 	}
 
 	log_info("sub_4789a0=%#x worldmap_input_update_sub_559240=%#x\n", out.sub_4789a0, out.worldmap_input_update_sub_559240);
@@ -164,13 +167,13 @@ bool ff8_resolve_externals(Ff8Externals &out)
 	// (dinput_init_gamepad/dinput_update_gamepad_status) and the DIJOYSTATE2
 	// struct they populate, which the game's own digital button/D-pad code
 	// reads from untouched.
-	out.sub_467c00 = get_relative_call(out.pubintro_init, 0xB5);
-	out.sub_468810 = get_relative_call(out.sub_467c00, 0x59);
-	out.dinput_init_gamepad = get_relative_call(out.sub_468810, 0xB4);
+	uint32_t sub_467c00 = get_relative_call(pubintro_init, 0xB5);
+	uint32_t sub_468810 = get_relative_call(sub_467c00, 0x59);
+	out.dinput_init_gamepad = get_relative_call(sub_468810, 0xB4);
 
-	out.engine_eval_process_input = get_relative_call(out.pubintro_main_loop, 0x4);
-	out.engine_eval_keyboard_gamepad_input = get_relative_call(out.engine_eval_process_input, 0x16);
-	out.dinput_update_gamepad_status = get_relative_call(out.engine_eval_keyboard_gamepad_input, 0x1B);
+	uint32_t engine_eval_process_input = get_relative_call(pubintro_main_loop, 0x4);
+	uint32_t engine_eval_keyboard_gamepad_input = get_relative_call(engine_eval_process_input, 0x16);
+	out.dinput_update_gamepad_status = get_relative_call(engine_eval_keyboard_gamepad_input, 0x1B);
 	out.dinput_gamepad_state = (LPDIJOYSTATE2)get_absolute_value(out.dinput_update_gamepad_status, 0x1B);
 
 	log_info("dinput_init_gamepad=%#x dinput_update_gamepad_status=%#x dinput_gamepad_state=%#x\n",

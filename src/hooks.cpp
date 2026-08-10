@@ -31,6 +31,13 @@ namespace
 
 	bool g_xinput_connected = false;
 
+#ifdef FF8_MOD_TURBO
+	// Frames a turbo button stays in each state before flipping (1 = as
+	// fast as the input-poll rate allows: on 1 frame, off 1 frame).
+	// Change and rebuild to adjust rate.
+	constexpr uint32_t kTurboHalfPeriodFrames = 1;
+#endif
+
 	// PSX-analog-pad-style: 0-255, centered at 0x80. Same deadzone/clamp
 	// math as FFNx's ff8_update_gamepad_status.
 	int g_left_stick_x = 0x80;
@@ -232,6 +239,17 @@ namespace
 				state->rgbButtons[i] = js->rgbButtons[i] & 0x80 ? 0x80 : 0;
 			}
 		}
+
+#ifdef FF8_MOD_TURBO
+		// rgbButtons[0..3] are the 4 face buttons (Cross/Circle/Square/
+		// Triangle) in both branches above. 50% duty cycle; same rate for
+		// all 4, no per-button rate yet - see kTurboHalfPeriodFrames.
+		static uint32_t turbo_frame = 0;
+		if ((turbo_frame++ / kTurboHalfPeriodFrames) & 1)
+		{
+			for (int i = 0; i < 4; i++) state->rgbButtons[i] = 0;
+		}
+#endif
 
 		g_left_stick_y = -lY + 0x80;
 		if (g_left_stick_y > 255) g_left_stick_y = 255;

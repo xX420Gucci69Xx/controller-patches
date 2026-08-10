@@ -12,11 +12,7 @@ static void log_write(const char *prefix, const char *fmt, va_list args)
 	vsnprintf(msg, sizeof(msg), fmt, args);
 
 	char line[1100];
-#ifdef FF8_MOD_ANALOG_MOVEMENT
-	snprintf(line, sizeof(line), "[ff8_analog_movement] %s%s", prefix, msg);
-#else
-	snprintf(line, sizeof(line), "[ff8_background_input] %s%s", prefix, msg);
-#endif
+	snprintf(line, sizeof(line), "[" FF8_MOD_NAME "] %s%s", prefix, msg);
 
 	OutputDebugStringA(line);
 
@@ -31,11 +27,7 @@ void log_init()
 {
 	if (!g_log_file)
 	{
-#ifdef FF8_MOD_ANALOG_MOVEMENT
-		g_log_file = fopen("ff8_analog_movement.log", "a");
-#else
-		g_log_file = fopen("ff8_background_input.log", "a");
-#endif
+		g_log_file = fopen(FF8_MOD_NAME ".log", "a");
 	}
 }
 

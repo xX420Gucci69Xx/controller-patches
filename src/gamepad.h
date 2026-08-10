@@ -28,7 +28,6 @@ public:
 	float leftTrigger = 0;
 	float rightTrigger = 0;
 
-	XINPUT_GAMEPAD *GetState() { return &state.Gamepad; }
 	bool CheckConnection();
 	bool Refresh();
 	bool IsPressed(WORD button) const;

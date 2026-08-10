@@ -4,9 +4,6 @@
 #include "joystick.h"
 #include "log.h"
 
-#include <wbemidl.h>
-#include <oleauto.h>
-
 #ifndef SAFE_RELEASE
 #define SAFE_RELEASE(p) { if(p) { (p)->Release(); (p)=NULL; } }
 #endif
@@ -75,26 +72,45 @@ BOOL CALLBACK Joystick::staticSetGameControllerProperties(LPCDIDEVICEOBJECTINSTA
 
 BOOL Joystick::enumerateGameControllers(LPCDIDEVICEINSTANCE devInst)
 {
-	if (isXInputDevice(&devInst->guidProduct))
+	if (FAILED(dev->CreateDevice(devInst->guidInstance, &enumeratedController, NULL)))
 	{
-		return DIENUM_CONTINUE;
+		return DIENUM_CONTINUE; // try the next device
 	}
 
-	LPDIRECTINPUTDEVICE8 controller;
-	if (FAILED(dev->CreateDevice(devInst->guidInstance, &controller, NULL)))
-	{
-		return DIENUM_CONTINUE;
-	}
-
-	log_info("found DirectInput gamepad #%zu: %ls\n", gameControllers.size(), devInst->tszInstanceName);
-	gameControllers.push_back(controller);
-	return DIENUM_CONTINUE;
+	log_info("found DirectInput gamepad: %ls\n", devInst->tszInstanceName);
+	return DIENUM_STOP; // take the first one that creates successfully
 }
 
 bool Joystick::CheckConnection()
 {
 	if (dev == nullptr)
 	{
+		// This whole block (DirectInput8Create + EnumDevices + per-device
+		// setup) is real, measurable cost, and every failure path below
+		// calls Clean(), which nulls `dev` again - so without a throttle,
+		// "no DirectInput controller connected" (the normal case whenever
+		// no XInput pad is present either) would re-run all of this on
+		// every single input-poll frame forever. Retry at most once a
+		// second, and only for the first 15 seconds after this DLL loads -
+		// if nothing shows up by then it's not coming, so stop paying that
+		// cost forever for e.g. a keyboard-only run.
+		constexpr DWORD kRetryIntervalMs = 1000;
+		constexpr DWORD kGiveUpAfterMs = 15000;
+
+		static DWORD firstAttemptTick = GetTickCount();
+		static DWORD nextAttemptTick = 0;
+		DWORD nowTick = GetTickCount();
+
+		if (nowTick - firstAttemptTick > kGiveUpAfterMs)
+		{
+			return false;
+		}
+		if (nowTick < nextAttemptTick)
+		{
+			return false;
+		}
+		nextAttemptTick = nowTick + kRetryIntervalMs;
+
 		// Everything below is fallible (most commonly: find_game_window()
 		// returning null because this runs before the game's window
 		// exists yet). Only commit to `dev`/`gameController` once every
@@ -110,7 +126,6 @@ bool Joystick::CheckConnection()
 		}
 
 		dev = newDev;
-		gameControllers.clear();
 
 		if (FAILED(dev->EnumDevices(DI8DEVCLASS_GAMECTRL, &staticEnumerateGameControllers, this, DIEDFL_ATTACHEDONLY)))
 		{
@@ -118,13 +133,13 @@ bool Joystick::CheckConnection()
 			return false;
 		}
 
-		if (gameControllers.empty())
+		if (!enumeratedController)
 		{
 			Clean();
 			return false;
 		}
 
-		LPDIRECTINPUTDEVICE8 candidate = gameControllers.at(0);
+		LPDIRECTINPUTDEVICE8 candidate = enumeratedController;
 
 		HWND hwnd = find_game_window();
 		if (!hwnd)
@@ -152,6 +167,7 @@ bool Joystick::CheckConnection()
 		}
 
 		gameController = candidate;
+		enumeratedController = nullptr; // ownership moved to gameController
 		log_info("using DirectInput gamepad\n");
 	}
 
@@ -188,107 +204,15 @@ bool Joystick::Refresh()
 
 void Joystick::Clean()
 {
-	for (LPDIRECTINPUTDEVICE8 controller : gameControllers)
-	{
-		SAFE_RELEASE(controller);
-	}
-
+	// enumeratedController and gameController never point at the same live
+	// object at once (see the successful-setup path above), so releasing
+	// both unconditionally can't double-release.
+	SAFE_RELEASE(enumeratedController);
+	SAFE_RELEASE(gameController);
 	SAFE_RELEASE(dev);
-
-	dev = nullptr;
-	gameController = nullptr;
-	gameControllers.clear();
 }
 
 LONG Joystick::GetDeadZone(float percent)
 {
 	return (LONG)(SHRT_MAX * percent);
-}
-
-//-----------------------------------------------------------------------------
-// Enum each PNP device using WMI and check each device ID to see if it contains
-// "IG_" (ex. "VID_045E&PID_028E&IG_00").  If it does, then it's an XInput device
-// Unfortunately this information can not be found by just using DirectInput
-// (from FFNx, itself adapted from Microsoft's XInput/DirectInput sample)
-//-----------------------------------------------------------------------------
-BOOL Joystick::isXInputDevice(const GUID *pGuidProductFromDirectInput)
-{
-	IWbemLocator *pIWbemLocator = NULL;
-	IEnumWbemClassObject *pEnumDevices = NULL;
-	IWbemClassObject *pDevices[20] = {0};
-	IWbemServices *pIWbemServices = NULL;
-	BSTR bstrNamespace = NULL;
-	BSTR bstrDeviceID = NULL;
-	BSTR bstrClassName = NULL;
-	DWORD uReturned = 0;
-	bool bIsXinputDevice = false;
-	UINT iDevice = 0;
-	VARIANT var;
-	HRESULT hr;
-
-	hr = CoInitialize(NULL);
-	bool bCleanupCOM = SUCCEEDED(hr);
-
-	VariantInit(&var);
-
-	hr = CoCreateInstance(__uuidof(WbemLocator), NULL, CLSCTX_INPROC_SERVER, __uuidof(IWbemLocator), (LPVOID *)&pIWbemLocator);
-	if (FAILED(hr) || pIWbemLocator == NULL) goto LCleanup;
-
-	bstrNamespace = SysAllocString(L"\\\\.\\root\\cimv2"); if (bstrNamespace == NULL) goto LCleanup;
-	bstrClassName = SysAllocString(L"Win32_PNPEntity"); if (bstrClassName == NULL) goto LCleanup;
-	bstrDeviceID = SysAllocString(L"DeviceID"); if (bstrDeviceID == NULL) goto LCleanup;
-
-	hr = pIWbemLocator->ConnectServer(bstrNamespace, NULL, NULL, 0L, 0L, NULL, NULL, &pIWbemServices);
-	if (FAILED(hr) || pIWbemServices == NULL) goto LCleanup;
-
-	CoSetProxyBlanket(pIWbemServices, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, NULL, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE);
-
-	hr = pIWbemServices->CreateInstanceEnum(bstrClassName, 0, NULL, &pEnumDevices);
-	if (FAILED(hr) || pEnumDevices == NULL) goto LCleanup;
-
-	for (;;)
-	{
-		hr = pEnumDevices->Next(10000, 20, pDevices, &uReturned);
-		if (FAILED(hr)) goto LCleanup;
-		if (uReturned == 0) break;
-
-		for (iDevice = 0; iDevice < uReturned; iDevice++)
-		{
-			hr = pDevices[iDevice]->Get(bstrDeviceID, 0L, &var, NULL, NULL);
-			if (SUCCEEDED(hr) && var.vt == VT_BSTR && var.bstrVal != NULL)
-			{
-				if (wcsstr(var.bstrVal, L"IG_"))
-				{
-					DWORD dwPid = 0, dwVid = 0;
-					WCHAR *strVid = wcsstr(var.bstrVal, L"VID_");
-					if (strVid && swscanf(strVid, L"VID_%4X", &dwVid) != 1) dwVid = 0;
-					WCHAR *strPid = wcsstr(var.bstrVal, L"PID_");
-					if (strPid && swscanf(strPid, L"PID_%4X", &dwPid) != 1) dwPid = 0;
-
-					DWORD dwVidPid = MAKELONG(dwVid, dwPid);
-					if (dwVidPid == pGuidProductFromDirectInput->Data1)
-					{
-						bIsXinputDevice = true;
-						goto LCleanup;
-					}
-				}
-			}
-			VariantClear(&var);
-			SAFE_RELEASE(pDevices[iDevice]);
-		}
-	}
-
-LCleanup:
-	VariantClear(&var);
-	if (bstrNamespace) SysFreeString(bstrNamespace);
-	if (bstrDeviceID) SysFreeString(bstrDeviceID);
-	if (bstrClassName) SysFreeString(bstrClassName);
-	for (iDevice = 0; iDevice < 20; iDevice++) SAFE_RELEASE(pDevices[iDevice]);
-	SAFE_RELEASE(pEnumDevices);
-	SAFE_RELEASE(pIWbemLocator);
-	SAFE_RELEASE(pIWbemServices);
-
-	if (bCleanupCOM) CoUninitialize();
-
-	return bIsXinputDevice;
 }

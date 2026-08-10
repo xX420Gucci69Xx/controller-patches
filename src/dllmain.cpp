@@ -17,11 +17,7 @@ BOOL WINAPI DllMain(HINSTANCE /*hinstDLL*/, DWORD fdwReason, LPVOID /*lpvReserve
 	if (fdwReason == DLL_PROCESS_ATTACH)
 	{
 		log_init();
-#ifdef FF8_MOD_ANALOG_MOVEMENT
-		log_info("ff8_analog_movement loaded\n");
-#else
-		log_info("ff8_background_input loaded\n");
-#endif
+		log_info(FF8_MOD_NAME " loaded\n");
 		install_hooks();
 	}
 
