@@ -333,6 +333,7 @@ bool install_hooks()
 	}
 
 	install_gamepad_bridge();
+	log_info("CUSTOM BUILD: LEFT STICK Y INVERTED\n");
 
 #ifdef FF8_MOD_ANALOG_MOVEMENT
 	install_analog_movement_hooks();
