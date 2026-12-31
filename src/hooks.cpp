@@ -131,15 +131,15 @@ namespace
 				return state;
 			}
 
-			if (gamepad.leftStickY > 0.5f || gamepad.IsPressed(XINPUT_GAMEPAD_DPAD_UP))
+		if (gamepad.leftStickY < -0.5f || gamepad.IsPressed(XINPUT_GAMEPAD_DPAD_UP))
 			{
-				state->lY = (LONG)0xFFFFFFFF;
-				state->rgdwPOV[0] = 0;
+    			state->lY = (LONG)0xFFFFFFFF;
+    			state->rgdwPOV[0] = 0;
 			}
-			else if (gamepad.leftStickY < -0.5f || gamepad.IsPressed(XINPUT_GAMEPAD_DPAD_DOWN))
+		else if (gamepad.leftStickY > 0.5f || gamepad.IsPressed(XINPUT_GAMEPAD_DPAD_DOWN))
 			{
-				state->lY = -(LONG)0xFFFFFFFF;
-				state->rgdwPOV[0] = 18000;
+    			state->lY = -(LONG)0xFFFFFFFF;
+    			state->rgdwPOV[0] = 18000;
 			}
 
 			if (gamepad.leftStickX < -0.5f || gamepad.IsPressed(XINPUT_GAMEPAD_DPAD_LEFT))
