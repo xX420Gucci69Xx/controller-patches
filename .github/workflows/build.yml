@@ -1,0 +1,29 @@
+name: Build FF8 Controller Patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+
+      - name: Configure 32-bit Windows build
+        run: cmake -S . -B build -A Win32
+
+      - name: Compile controller patches
+        run: cmake --build build --config Release
+
+      - name: Upload modified controller DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: FF8-Controller-Inverted
+          path: build/Release/AF3DN_background_input.P
+          if-no-files-found: error
+          retention-days: 7
