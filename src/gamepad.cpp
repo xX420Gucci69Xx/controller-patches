@@ -45,7 +45,7 @@ bool Gamepad::Refresh()
 	}
 
 	float normLX = fmaxf(-1.0f, (float)state.Gamepad.sThumbLX / 32767.0f);
-	float normLY = fmaxf(-1.0f, (float)state.Gamepad.sThumbLY / 32767.0f);
+	float normLY = -fmaxf(-1.0f, (float)state.Gamepad.sThumbLY / 32767.0f);
 
 	leftStickX = (fabsf(normLX) < deadzoneX ? 0.0f : (fabsf(normLX) - deadzoneX) * (normLX / fabsf(normLX)));
 	leftStickY = (fabsf(normLY) < deadzoneY ? 0.0f : (fabsf(normLY) - deadzoneY) * (normLY / fabsf(normLY)));
